@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="lt">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Turnikautojams</title>
+  <meta name="description" content="Vilniaus prisitraukimų skersinių žemėlapis: rask, pažymėk ir įvertink skersinius." />
+  <meta name="theme-color" content="#0f172a" />
+
+  <!-- Leaflet 1.9.4 (sutarties 4 skyrius). Hash patikrintas pagal leafletjs.com/install.html -->
+  <link rel="stylesheet"
+        href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+        crossorigin="anonymous" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <header class="topbar">
+    <h1 class="topbar__title">Turnikautojams</h1>
+  </header>
+
+  <!-- Žemėlapio sritis. Smeigtukas ir pranešimai dedami ant jos. -->
+  <div id="mapWrap" class="map-wrap">
+    <div id="map" class="map" role="application" aria-label="Skersinių žemėlapis"></div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+          crossorigin="anonymous"></script>
+  <script src="app.js"></script>
+</body>
+</html>
