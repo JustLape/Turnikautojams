@@ -1,0 +1,32 @@
+[
+  {
+    "id": 1,
+    "name": "Vingio parko skersiniai",
+    "description": "Trys skirtingo aukščio skersiniai prie bėgimo tako.",
+    "latitude": 54.6836,
+    "longitude": 25.2393,
+    "photoUrl": "photos/bar-1.jpg",
+    "averageRating": 4.5,
+    "ratingCount": 2
+  },
+  {
+    "id": 2,
+    "name": "Saulėtekio sporto aikštelė",
+    "description": "Šalia studentų miestelio, yra ir lygiagretės.",
+    "latitude": 54.7229,
+    "longitude": 25.3378,
+    "photoUrl": "photos/bar-2.jpg",
+    "averageRating": 3.7,
+    "ratingCount": 3
+  },
+  {
+    "id": 3,
+    "name": "Kiemo skersinis Žirmūnuose",
+    "description": null,
+    "latitude": 54.7082,
+    "longitude": 25.2996,
+    "photoUrl": null,
+    "averageRating": null,
+    "ratingCount": 0
+  }
+]
