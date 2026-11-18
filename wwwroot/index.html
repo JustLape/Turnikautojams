@@ -18,11 +18,17 @@
 
   <header class="topbar">
     <h1 class="topbar__title">Turnikautojams</h1>
+    <span id="mockBadge" class="badge" hidden>Bandomieji duomenys</span>
   </header>
 
   <!-- Žemėlapio sritis. Smeigtukas ir pranešimai dedami ant jos. -->
   <div id="mapWrap" class="map-wrap">
     <div id="map" class="map" role="application" aria-label="Skersinių žemėlapis"></div>
+
+    <!-- Būsenos pranešimas: kraunama, tuščias sąrašas arba klaida -->
+    <div id="statusChip" class="status-chip" hidden>
+      <span id="statusText"></span>
+    </div>
   </div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
