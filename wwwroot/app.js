@@ -49,7 +49,9 @@ const TILE_ATTRIBUTION =
 const T = {
   generic: 'Nepavyko susisiekti su serveriu. Bandykite dar kartą.',
   loading: 'Kraunami skersiniai…',
-  empty: 'Kol kas nėra pažymėtų skersinių. Pridėkite pirmąjį.'
+  empty: 'Kol kas nėra pažymėtų skersinių. Pridėkite pirmąjį.',
+  notRated: 'Dar neįvertinta',
+  ratingsWord: 'įvertinimų'
 };
 
 
@@ -204,6 +206,15 @@ const el = {};               // nuorodos į HTML elementus
    8. Rodymo pagalbinės funkcijos
    --------------------------------------------------------------------- */
 
+/** „4,5 (įvertinimų: 2)" arba „Dar neįvertinta" (sutarties N3). */
+function formatRating(bar) {
+  if (bar.averageRating === null || bar.averageRating === undefined || !bar.ratingCount) {
+    return T.notRated;
+  }
+  const average = Number(bar.averageRating).toFixed(1).replace('.', ',');
+  return average + ' (' + T.ratingsWord + ': ' + bar.ratingCount + ')';
+}
+
 function showStatus(text, isError) {
   el.statusText.textContent = text;
   el.statusChip.className = isError ? 'status-chip status-chip--error' : 'status-chip';
@@ -216,7 +227,47 @@ function hideStatus() {
 
 
 /* ---------------------------------------------------------------------
-   9. Žymekliai
+   9. Žymeklio langelis
+   --------------------------------------------------------------------- */
+
+function buildPopup(bar) {
+  const wrap = document.createElement('div');
+  wrap.className = 'popup';
+
+  const title = document.createElement('h3');
+  title.className = 'popup__title';
+  title.textContent = bar.name;
+  wrap.appendChild(title);
+
+  if (bar.photoUrl) {
+    const photo = document.createElement('img');
+    photo.className = 'popup__photo';
+    photo.src = bar.photoUrl;
+    photo.alt = bar.name;
+    photo.loading = 'lazy';
+    // Jei nuotraukos nėra, langelis nerodo tuščio kvadrato.
+    photo.addEventListener('error', function () { photo.remove(); });
+    wrap.appendChild(photo);
+  }
+
+  if (bar.description) {
+    const text = document.createElement('p');
+    text.className = 'popup__text';
+    text.textContent = bar.description;
+    wrap.appendChild(text);
+  }
+
+  const rating = document.createElement('p');
+  rating.className = 'popup__rating';
+  rating.textContent = formatRating(bar);
+  wrap.appendChild(rating);
+
+  return wrap;
+}
+
+
+/* ---------------------------------------------------------------------
+   10. Žymekliai
    --------------------------------------------------------------------- */
 
 /** Įrašo arba atnaujina vieną skersinį žemėlapyje. */
@@ -226,6 +277,10 @@ function upsertBar(bar) {
   let marker = markers.get(bar.id);
   if (!marker) {
     marker = L.marker([bar.latitude, bar.longitude], { title: bar.name }).addTo(map);
+    // Turinys – funkcija, todėl kiekvieną kartą atidarant imami naujausi duomenys.
+    marker.bindPopup(function () {
+      return buildPopup(barsById.get(bar.id));
+    }, { maxWidth: 280, minWidth: 220, autoPanPadding: [16, 24] });
     markers.set(bar.id, marker);
   } else {
     marker.setLatLng([bar.latitude, bar.longitude]);
@@ -266,7 +321,7 @@ async function loadBars() {
 
 
 /* ---------------------------------------------------------------------
-   10. Paleidimas
+   11. Paleidimas
    --------------------------------------------------------------------- */
 
 function cacheElements() {
