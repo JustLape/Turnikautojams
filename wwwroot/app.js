@@ -44,14 +44,28 @@ const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const TILE_ATTRIBUTION =
   '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
+const NAME_MAX = 100;
+
+const DESC_MAX = 500;
+
+// Visi naudotojui rodomi tekstai vienoje vietoje.
+// Validacijos pranešimai sutampa su serverio pranešimais (sutarties 6.4 ir 6.5).
+
 // Visi naudotojui rodomi tekstai vienoje vietoje.
 // Validacijos pranešimai sutampa su serverio pranešimais (sutarties 6.4 ir 6.5).
 const T = {
   generic: 'Nepavyko susisiekti su serveriu. Bandykite dar kartą.',
   loading: 'Kraunami skersiniai…',
   empty: 'Kol kas nėra pažymėtų skersinių. Pridėkite pirmąjį.',
+  saved: 'Skersinis išsaugotas.',
   notRated: 'Dar neįvertinta',
-  ratingsWord: 'įvertinimų'
+  ratingsWord: 'įvertinimų',
+  saving: 'Saugoma…',
+  nameRequired: 'Įveskite pavadinimą.',
+  nameTooLong: 'Pavadinimas turi būti ne ilgesnis kaip 100 simbolių.',
+  descTooLong: 'Aprašymas turi būti ne ilgesnis kaip 500 simbolių.',
+  latInvalid: 'Platuma turi būti skaičius nuo -90 iki 90.',
+  lngInvalid: 'Ilguma turi būti skaičius nuo -180 iki 180.'
 };
 
 
@@ -87,7 +101,49 @@ function messageFrom(error) {
 
 
 /* ---------------------------------------------------------------------
-   4. Bandomieji duomenys (mock)
+   4. Validacija
+
+   Tos pačios taisyklės kaip serveryje, kad naudotojas gautų atsakymą
+   iš karto, nelaukdamas užklausos.
+   --------------------------------------------------------------------- */
+
+function isNumberInRange(value, min, max) {
+  return typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
+}
+
+/** Grąžina { laukas: "pranešimas" } arba null, jei duomenys tinkami. */
+
+/** Grąžina { laukas: "pranešimas" } arba null, jei duomenys tinkami. */
+function validateNewBar(data) {
+  const errors = {};
+
+  const name = typeof data.name === 'string' ? data.name.trim() : '';
+  if (name.length === 0) {
+    errors.name = T.nameRequired;
+  } else if (name.length > NAME_MAX) {
+    errors.name = T.nameTooLong;
+  }
+
+  const description = typeof data.description === 'string' ? data.description.trim() : '';
+  if (description.length > DESC_MAX) {
+    errors.description = T.descTooLong;
+  }
+
+  if (!isNumberInRange(data.latitude, -90, 90)) {
+    errors.latitude = T.latInvalid;
+  }
+  if (!isNumberInRange(data.longitude, -180, 180)) {
+    errors.longitude = T.lngInvalid;
+  }
+
+  return Object.keys(errors).length > 0 ? errors : null;
+}
+
+/** Grąžina { laukas: "pranešimas" } arba null, jei įvertinimas tinkamas. */
+
+
+/* ---------------------------------------------------------------------
+   5. Bandomieji duomenys (mock)
 
    Mock režime pakeičia serverį: tikrina tas pačias taisykles ir grąžina
    tokios pat formos atsakymus. Pakeitimai gyvuoja tik iki perkrovimo.
@@ -121,14 +177,37 @@ const mockStore = {
 
   list() {
     return this.bars.map(function (bar) { return Object.assign({}, bar); });
-  }
+  },
 
+  add(payload) {
+    const errors = validateNewBar(payload);
+    if (errors) {
+      throw new ApiError(errors, 400);
+    }
+    const nextId = this.bars.reduce(function (max, bar) {
+      return Math.max(max, Number(bar.id) || 0);
+    }, 0) + 1;
+
+    const bar = {
+      id: nextId,
+      name: payload.name,
+      description: payload.description ? payload.description : null,
+      latitude: payload.latitude,
+      longitude: payload.longitude,
+      photoUrl: null,
+      averageRating: null,
+      ratingCount: 0
+    };
+    this.bars.push(bar);
+    this.seeds.set(bar.id, { sum: 0, count: 0 });
+    return Object.assign({}, bar);
+  }
 
 };
 
 
 /* ---------------------------------------------------------------------
-   5. Užklausų pagalbinė funkcija
+   6. Užklausų pagalbinė funkcija
    --------------------------------------------------------------------- */
 
 async function requestJson(url, options) {
@@ -167,7 +246,7 @@ async function requestJson(url, options) {
 
 
 /* ---------------------------------------------------------------------
-   6. API sluoksnis
+   7. API sluoksnis
 
    Tik šios trys funkcijos kreipiasi į duomenis. Visa kita puslapio dalis
    naudoja jas, todėl perjungti USE_MOCK pakanka.
@@ -188,12 +267,43 @@ async function getBars() {
 
 /** POST /bars – naujas skersinis. Grąžina sukurtą skersinį. */
 
+/** POST /bars – naujas skersinis. Grąžina sukurtą skersinį. */
+async function addBar(data) {
+  const name = typeof data.name === 'string' ? data.name.trim() : '';
+  const description = typeof data.description === 'string' ? data.description.trim() : '';
+
+  const payload = {
+    name: name,
+    description: description.length > 0 ? description : null,
+    latitude: data.latitude,
+    longitude: data.longitude
+  };
+
+  if (USE_MOCK) {
+    await mockStore.load();
+    return mockStore.add(payload);
+  }
+  return requestJson(API_BARS, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+}
+
+/** POST /bars/{id}/rating – įvertinimas. Grąžina atnaujintą skersinį. */
+
 
 /* ---------------------------------------------------------------------
-   7. Puslapio būsena
+   8. Puslapio būsena
    --------------------------------------------------------------------- */
 
 let map = null;
+
+let addMode = false;
+
+let saving = false;
+
+let toastTimer = null;
 
 const markers = new Map();   // id -> L.Marker
 
@@ -203,7 +313,7 @@ const el = {};               // nuorodos į HTML elementus
 
 
 /* ---------------------------------------------------------------------
-   8. Rodymo pagalbinės funkcijos
+   9. Rodymo pagalbinės funkcijos
    --------------------------------------------------------------------- */
 
 /** „4,5 (įvertinimų: 2)" arba „Dar neįvertinta" (sutarties N3). */
@@ -213,6 +323,14 @@ function formatRating(bar) {
   }
   const average = Number(bar.averageRating).toFixed(1).replace('.', ',');
   return average + ' (' + T.ratingsWord + ': ' + bar.ratingCount + ')';
+}
+
+function toast(message, kind) {
+  el.toast.textContent = message;
+  el.toast.className = kind === 'error' ? 'toast toast--error' : 'toast';
+  el.toast.hidden = false;
+  window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(function () { el.toast.hidden = true; }, 4500);
 }
 
 function showStatus(text, isError) {
@@ -225,9 +343,58 @@ function hideStatus() {
   el.statusChip.hidden = true;
 }
 
+function showError(element, message) {
+  element.textContent = message;
+  element.hidden = false;
+}
+
+function hideError(element) {
+  element.textContent = '';
+  element.hidden = true;
+}
+
+function clearFormErrors() {
+  hideError(el.nameError);
+  hideError(el.descError);
+  hideError(el.formError);
+  el.nameInput.classList.remove('field__input--bad');
+  el.descInput.classList.remove('field__input--bad');
+}
+
+/**
+ * Parodo serverio arba vietinės validacijos klaidas.
+ * Žinomi laukai rodomi prie savo įvesties, visi kiti – bendroje vietoje.
+ */
+
+/**
+ * Parodo serverio arba vietinės validacijos klaidas.
+ * Žinomi laukai rodomi prie savo įvesties, visi kiti – bendroje vietoje.
+ */
+function showFormErrors(errors) {
+  clearFormErrors();
+  const other = [];
+
+  Object.keys(errors).forEach(function (key) {
+    const message = String(errors[key]);
+    if (key === 'name') {
+      showError(el.nameError, message);
+      el.nameInput.classList.add('field__input--bad');
+    } else if (key === 'description') {
+      showError(el.descError, message);
+      el.descInput.classList.add('field__input--bad');
+    } else {
+      other.push(message);
+    }
+  });
+
+  if (other.length > 0) {
+    showError(el.formError, other.join(' '));
+  }
+}
+
 
 /* ---------------------------------------------------------------------
-   9. Žymeklio langelis
+   10. Žymeklio langelis
    --------------------------------------------------------------------- */
 
 function buildPopup(bar) {
@@ -267,7 +434,7 @@ function buildPopup(bar) {
 
 
 /* ---------------------------------------------------------------------
-   10. Žymekliai
+   11. Žymekliai
    --------------------------------------------------------------------- */
 
 /** Įrašo arba atnaujina vieną skersinį žemėlapyje. */
@@ -321,13 +488,135 @@ async function loadBars() {
 
 
 /* ---------------------------------------------------------------------
-   11. Paleidimas
+   12. Naujo skersinio pridėjimas
+   --------------------------------------------------------------------- */
+
+function updateCoordsText() {
+  if (!map) {
+    return;
+  }
+  const center = map.getCenter();
+  el.coordsText.textContent = center.lat.toFixed(6) + ', ' + center.lng.toFixed(6);
+}
+
+/** Leaflet turi perskaičiuoti dydį, kai žemėlapio sritis pasikeičia. */
+
+/** Leaflet turi perskaičiuoti dydį, kai žemėlapio sritis pasikeičia. */
+function refreshMapSize() {
+  window.requestAnimationFrame(function () {
+    map.invalidateSize({ animate: false });
+    updateCoordsText();
+  });
+}
+
+function enterAddMode() {
+  if (addMode) {
+    return;
+  }
+  addMode = true;
+  map.closePopup();
+  hideStatus();
+  clearFormErrors();
+
+  el.actionBar.hidden = true;
+  el.addPanel.hidden = false;
+  el.centerPin.hidden = false;
+  el.mapHint.hidden = false;
+
+  refreshMapSize();
+}
+
+function exitAddMode(resetFields) {
+  if (!addMode) {
+    return;
+  }
+  addMode = false;
+
+  el.addPanel.hidden = true;
+  el.actionBar.hidden = false;
+  el.centerPin.hidden = true;
+  el.mapHint.hidden = true;
+
+  if (resetFields !== false) {
+    el.addForm.reset();
+    updateCounters();
+    clearFormErrors();
+  }
+  refreshMapSize();
+}
+
+function updateCounters() {
+  const nameLength = el.nameInput.value.trim().length;
+  const descLength = el.descInput.value.trim().length;
+
+  el.nameCount.textContent = String(nameLength);
+  el.descCount.textContent = String(descLength);
+
+  el.nameCount.parentElement.className =
+    nameLength > NAME_MAX ? 'field__meta field__meta--over' : 'field__meta';
+  el.descCount.parentElement.className =
+    descLength > DESC_MAX ? 'field__meta field__meta--over' : 'field__meta';
+}
+
+function setSaving(isSaving) {
+  saving = isSaving;
+  el.saveBtn.disabled = isSaving;
+  el.cancelBtn.disabled = isSaving;
+  el.saveBtn.textContent = isSaving ? T.saving : 'Išsaugoti';
+}
+
+async function onSubmit(event) {
+  event.preventDefault();
+  if (saving) {
+    return;
+  }
+
+  const center = map.getCenter();
+  const data = {
+    name: el.nameInput.value,
+    description: el.descInput.value,
+    // Koordinatės visada iš žemėlapio, naudotojas jų neįvedinėja.
+    latitude: Number(center.lat.toFixed(6)),
+    longitude: Number(center.lng.toFixed(6))
+  };
+
+  // Tikriname puslapyje, kad atsakymas būtų iš karto.
+  const localErrors = validateNewBar(data);
+  if (localErrors) {
+    showFormErrors(localErrors);
+    return;
+  }
+
+  clearFormErrors();
+  setSaving(true);
+  try {
+    const bar = await addBar(data);
+    const marker = upsertBar(bar);
+    exitAddMode(true);
+    map.setView([bar.latitude, bar.longitude], Math.max(map.getZoom(), 16));
+    marker.openPopup();
+    toast(T.saved);
+  } catch (error) {
+    // Įvesti duomenys lieka formoje.
+    showFormErrors(error.errors || { forma: T.generic });
+  } finally {
+    setSaving(false);
+  }
+}
+
+
+/* ---------------------------------------------------------------------
+   13. Paleidimas
    --------------------------------------------------------------------- */
 
 function cacheElements() {
   const ids = [
     'mapWrap', 'map', 'mockBadge', 'statusChip',
-    'statusText'
+    'statusText', 'centerPin', 'mapHint', 'actionBar',
+    'addBtn', 'addPanel', 'coordsText', 'addForm',
+    'nameInput', 'nameCount', 'nameError', 'descInput',
+    'descCount', 'descError', 'formError', 'cancelBtn',
+    'saveBtn', 'toast'
   ];
   ids.forEach(function (id) {
     el[id] = document.getElementById(id);
@@ -337,12 +626,39 @@ function cacheElements() {
 function createMap() {
   map = L.map('map', { zoomControl: true }).setView([START_LAT, START_LNG], START_ZOOM);
   L.tileLayer(TILE_URL, { maxZoom: 19, attribution: TILE_ATTRIBUTION }).addTo(map);
+  map.on('move', updateCoordsText);
+}
+
+function bindEvents() {
+  el.addBtn.addEventListener('click', enterAddMode);
+  el.cancelBtn.addEventListener('click', function () { exitAddMode(true); });
+  el.addForm.addEventListener('submit', onSubmit);
+
+  el.nameInput.addEventListener('input', function () {
+    updateCounters();
+    hideError(el.nameError);
+    el.nameInput.classList.remove('field__input--bad');
+  });
+  el.descInput.addEventListener('input', function () {
+    updateCounters();
+    hideError(el.descError);
+    el.descInput.classList.remove('field__input--bad');
+  });
+
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && addMode && !saving) {
+      exitAddMode(true);
+    }
+  });
 }
 
 function init() {
   cacheElements();
   el.mockBadge.hidden = !USE_MOCK;
   createMap();
+  bindEvents();
+  updateCounters();
+  updateCoordsText();
   loadBars();
 }
 

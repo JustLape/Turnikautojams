@@ -87,6 +87,35 @@ body {
   background: #e5e7eb;
 }
 
+/* Centrinis smeigtukas. pointer-events: none, kad nekliudytų stumdyti žemėlapio.
+   translate(-50%, -100%) pastato smeigtuko galą tiksliai į centrą. */
+.center-pin {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 650;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+  filter: drop-shadow(0 3px 4px rgba(15, 23, 42, 0.35));
+}
+
+.map-hint {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  z-index: 1200;
+  transform: translateX(-50%);
+  margin: 0;
+  max-width: calc(100% - 28px);
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.88);
+  color: #ffffff;
+  font-size: 0.82rem;
+  text-align: center;
+  pointer-events: none;
+}
+
 .status-chip {
   position: absolute;
   top: 12px;
@@ -102,6 +131,176 @@ body {
   background: var(--surface);
   box-shadow: var(--shadow-sm);
   font-size: 0.85rem;
+}
+
+/* ---------- Mygtukai ---------- */
+
+.btn {
+  min-height: 44px;
+  padding: 10px 18px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.btn--primary {
+  background: var(--primary);
+  color: #ffffff;
+}
+
+.btn--primary:hover { background: var(--primary-dark); }
+
+.btn--ghost {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--text);
+}
+
+.btn--ghost:hover { background: #f8fafc; }
+
+.btn--small {
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 0.85rem;
+}
+
+.btn:disabled { opacity: 0.55; cursor: default; }
+
+.btn:focus-visible,
+.field__input:focus-visible {
+  outline: 3px solid rgba(29, 78, 216, 0.4);
+  outline-offset: 1px;
+}
+
+/* ---------- Apatinė veiksmų juosta ---------- */
+
+.action-bar {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: center;
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+
+.action-bar .btn {
+  width: 100%;
+  max-width: 420px;
+}
+
+/* ---------- Formos skydelis ---------- */
+
+.panel {
+  flex: 0 0 auto;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  box-shadow: 0 -6px 18px rgba(15, 23, 42, 0.08);
+}
+
+.panel__inner {
+  padding: 14px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  margin: 0 auto;
+  max-width: 760px;
+}
+
+.panel__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+
+.panel__title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.panel__coords {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.fields { display: grid; gap: 12px; }
+
+.field__label {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.field__req { color: var(--danger); }
+
+.field__opt { color: var(--muted); font-weight: 400; }
+
+.field__input {
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #ffffff;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 1rem;
+}
+
+.field__input--area { resize: vertical; min-height: 76px; }
+
+.field__input--bad { border-color: var(--danger); background: var(--danger-bg); }
+
+.field__meta {
+  margin: 4px 0 0;
+  text-align: right;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.field__meta--over { color: var(--danger); font-weight: 600; }
+
+.field__error,
+.form-error {
+  margin: 5px 0 0;
+  color: var(--danger);
+  font-size: 0.82rem;
+}
+
+.form-error {
+  margin-top: 12px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--danger-bg);
+}
+
+.panel__actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.panel__actions .btn { flex: 1 1 0; }
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  z-index: 2000;
+  transform: translateX(-50%);
+  max-width: calc(100% - 28px);
+  padding: 11px 16px;
+  border-radius: 12px;
+  background: #0f172a;
+  color: #ffffff;
+  box-shadow: var(--shadow);
+  font-size: 0.88rem;
+  text-align: center;
 }
 
 /* ---------- Žymeklio langelis ---------- */
