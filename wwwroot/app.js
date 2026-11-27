@@ -32,6 +32,12 @@ const MOCK_URL = 'mock/bars.json';
 // Su pasviruoju brūkšniu: tikras serveris tiekia puslapį iš šaknies.
 const API_BARS = '/bars';
 
+const CLIENT_ID_KEY = 'turnikautojams.clientId';
+
+const MY_RATINGS_KEY = 'turnikautojams.myRatings';
+
+// Vilniaus centras (perdavimo dokumento 4 skyrius)
+
 // Vilniaus centras (perdavimo dokumento 4 skyrius)
 const START_LAT = 54.6872;
 
@@ -58,14 +64,20 @@ const T = {
   loading: 'Kraunami skersiniai…',
   empty: 'Kol kas nėra pažymėtų skersinių. Pridėkite pirmąjį.',
   saved: 'Skersinis išsaugotas.',
+  rated: 'Įvertinimas išsaugotas.',
   notRated: 'Dar neįvertinta',
   ratingsWord: 'įvertinimų',
+  rateGroup: 'Įvertinkite nuo 1 iki 5',
+  myRating: 'Jūsų įvertinimas:',
   saving: 'Saugoma…',
   nameRequired: 'Įveskite pavadinimą.',
   nameTooLong: 'Pavadinimas turi būti ne ilgesnis kaip 100 simbolių.',
   descTooLong: 'Aprašymas turi būti ne ilgesnis kaip 500 simbolių.',
   latInvalid: 'Platuma turi būti skaičius nuo -90 iki 90.',
-  lngInvalid: 'Ilguma turi būti skaičius nuo -180 iki 180.'
+  lngInvalid: 'Ilguma turi būti skaičius nuo -180 iki 180.',
+  ratingInvalid: 'Įvertinimas turi būti sveikasis skaičius nuo 1 iki 5.',
+  clientIdMissing: 'Trūksta naršyklės identifikatoriaus.',
+  notFound: 'Skersinis nerastas.'
 };
 
 
@@ -141,9 +153,104 @@ function validateNewBar(data) {
 
 /** Grąžina { laukas: "pranešimas" } arba null, jei įvertinimas tinkamas. */
 
+/** Grąžina { laukas: "pranešimas" } arba null, jei įvertinimas tinkamas. */
+function validateRating(rating, clientId) {
+  const errors = {};
+
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+    errors.rating = T.ratingInvalid;
+  }
+  if (typeof clientId !== 'string' || clientId.length < 1 || clientId.length > 64) {
+    errors.clientId = T.clientIdMissing;
+  }
+
+  return Object.keys(errors).length > 0 ? errors : null;
+}
+
 
 /* ---------------------------------------------------------------------
-   5. Bandomieji duomenys (mock)
+   5. Naršyklės identifikatorius (clientId)
+
+   Sukuriamas vieną kartą, saugomas localStorage ir siunčiamas su
+   kiekvienu įvertinimu (sutarties 6.5).
+   --------------------------------------------------------------------- */
+
+function storageGet(key) {
+  try {
+    return window.localStorage.getItem(key);
+  } catch (e) {
+    return null; // privatus režimas ar išjungta atmintis – veikiame be jos
+  }
+}
+
+function storageSet(key, value) {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch (e) {
+    // tyliai praleidžiame: be localStorage puslapis vis tiek veikia
+  }
+}
+
+function randomId() {
+  if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+    return window.crypto.randomUUID();
+  }
+  // Atsarginis variantas senesnėms naršyklėms (sutartis leidžia 1–64 simbolius).
+  const bytes = new Uint8Array(16);
+  if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
+    window.crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < bytes.length; i++) {
+      bytes[i] = Math.floor(Math.random() * 256);
+    }
+  }
+  return Array.from(bytes, function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+}
+
+let cachedClientId = null;
+
+function getClientId() {
+  if (cachedClientId) {
+    return cachedClientId;
+  }
+  cachedClientId = storageGet(CLIENT_ID_KEY);
+  if (!cachedClientId) {
+    cachedClientId = randomId();
+    storageSet(CLIENT_ID_KEY, cachedClientId);
+  }
+  return cachedClientId;
+}
+
+/* Savo įvertinimai – tik tam, kad langelyje matytųsi, kurį skaičių
+   paspaudėte. Tikrus skaičius visada skaičiuoja serveris. */
+
+function getMyRatings() {
+  const raw = storageGet(MY_RATINGS_KEY);
+  if (!raw) {
+    return {};
+  }
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function getMyRating(id) {
+  const value = getMyRatings()[String(id)];
+  return Number.isInteger(value) ? value : null;
+}
+
+function setMyRating(id, value) {
+  const all = getMyRatings();
+  all[String(id)] = value;
+  storageSet(MY_RATINGS_KEY, JSON.stringify(all));
+}
+
+
+/* ---------------------------------------------------------------------
+   6. Bandomieji duomenys (mock)
 
    Mock režime pakeičia serverį: tikrina tas pačias taisykles ir grąžina
    tokios pat formos atsakymus. Pakeitimai gyvuoja tik iki perkrovimo.
@@ -201,13 +308,40 @@ const mockStore = {
     this.bars.push(bar);
     this.seeds.set(bar.id, { sum: 0, count: 0 });
     return Object.assign({}, bar);
-  }
+  },
 
+  rate(id, payload) {
+    const errors = validateRating(payload.rating, payload.clientId);
+    if (errors) {
+      throw new ApiError(errors, 400);
+    }
+    const bar = this.bars.find(function (item) { return String(item.id) === String(id); });
+    if (!bar) {
+      throw new ApiError({ id: T.notFound }, 404);
+    }
+
+    let own = this.ratings.get(bar.id);
+    if (!own) {
+      own = new Map();
+      this.ratings.set(bar.id, own);
+    }
+    // Ta pati naršyklė perrašo savo ankstesnį įvertinimą, skaičius nedidėja.
+    own.set(payload.clientId, payload.rating);
+
+    const seed = this.seeds.get(bar.id) || { sum: 0, count: 0 };
+    const values = Array.from(own.values());
+    const count = seed.count + values.length;
+    const sum = seed.sum + values.reduce(function (a, b) { return a + b; }, 0);
+
+    bar.ratingCount = count;
+    bar.averageRating = count === 0 ? null : Math.round((sum / count) * 10) / 10;
+    return Object.assign({}, bar);
+  }
 };
 
 
 /* ---------------------------------------------------------------------
-   6. Užklausų pagalbinė funkcija
+   7. Užklausų pagalbinė funkcija
    --------------------------------------------------------------------- */
 
 async function requestJson(url, options) {
@@ -246,7 +380,7 @@ async function requestJson(url, options) {
 
 
 /* ---------------------------------------------------------------------
-   7. API sluoksnis
+   8. API sluoksnis
 
    Tik šios trys funkcijos kreipiasi į duomenis. Visa kita puslapio dalis
    naudoja jas, todėl perjungti USE_MOCK pakanka.
@@ -292,9 +426,24 @@ async function addBar(data) {
 
 /** POST /bars/{id}/rating – įvertinimas. Grąžina atnaujintą skersinį. */
 
+/** POST /bars/{id}/rating – įvertinimas. Grąžina atnaujintą skersinį. */
+async function rateBar(id, rating) {
+  const payload = { clientId: getClientId(), rating: rating };
+
+  if (USE_MOCK) {
+    await mockStore.load();
+    return mockStore.rate(id, payload);
+  }
+  return requestJson(API_BARS + '/' + encodeURIComponent(id) + '/rating', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+}
+
 
 /* ---------------------------------------------------------------------
-   8. Puslapio būsena
+   9. Puslapio būsena
    --------------------------------------------------------------------- */
 
 let map = null;
@@ -313,7 +462,7 @@ const el = {};               // nuorodos į HTML elementus
 
 
 /* ---------------------------------------------------------------------
-   9. Rodymo pagalbinės funkcijos
+   10. Rodymo pagalbinės funkcijos
    --------------------------------------------------------------------- */
 
 /** „4,5 (įvertinimų: 2)" arba „Dar neįvertinta" (sutarties N3). */
@@ -394,7 +543,7 @@ function showFormErrors(errors) {
 
 
 /* ---------------------------------------------------------------------
-   10. Žymeklio langelis
+   11. Žymeklio langelis
    --------------------------------------------------------------------- */
 
 function buildPopup(bar) {
@@ -429,28 +578,77 @@ function buildPopup(bar) {
   rating.textContent = formatRating(bar);
   wrap.appendChild(rating);
 
+  const mine = getMyRating(bar.id);
+  if (mine !== null) {
+    const mineText = document.createElement('p');
+    mineText.className = 'popup__mine';
+    mineText.textContent = T.myRating + ' ' + mine;
+    wrap.appendChild(mineText);
+  }
+
+  const group = document.createElement('div');
+  group.className = 'rate';
+  group.setAttribute('role', 'group');
+  group.setAttribute('aria-label', T.rateGroup);
+
+  for (let value = 1; value <= 5; value++) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = mine === value ? 'rate__btn rate__btn--mine' : 'rate__btn';
+    button.textContent = String(value);
+    button.setAttribute('aria-label', value + ' iš 5');
+    button.dataset.value = String(value);
+    button.addEventListener('click', function () {
+      onRate(bar.id, value, group);
+    });
+    group.appendChild(button);
+  }
+  wrap.appendChild(group);
+
   return wrap;
+}
+
+/**
+ * Atnaujina atidarytą langelį vietoje, neperrašant viso turinio:
+ * langelis nešokteli, nuotrauka nemirksi.
+ */
+
+async function onRate(id, value, group) {
+  const buttons = Array.prototype.slice.call(group.querySelectorAll('button'));
+  buttons.forEach(function (button) { button.disabled = true; });
+
+  try {
+    const bar = await rateBar(id, value);
+    setMyRating(id, value);
+    upsertBar(bar, true);
+    toast(T.rated);
+  } catch (error) {
+    buttons.forEach(function (button) { button.disabled = false; });
+    toast(messageFrom(error), 'error');
+  }
 }
 
 
 /* ---------------------------------------------------------------------
-   11. Žymekliai
+   12. Žymekliai
    --------------------------------------------------------------------- */
 
 /** Įrašo arba atnaujina vieną skersinį žemėlapyje. */
-function upsertBar(bar) {
+function upsertBar(bar, refreshPopup) {
   barsById.set(bar.id, bar);
 
   let marker = markers.get(bar.id);
   if (!marker) {
     marker = L.marker([bar.latitude, bar.longitude], { title: bar.name }).addTo(map);
-    // Turinys – funkcija, todėl kiekvieną kartą atidarant imami naujausi duomenys.
     marker.bindPopup(function () {
       return buildPopup(barsById.get(bar.id));
     }, { maxWidth: 280, minWidth: 220, autoPanPadding: [16, 24] });
     markers.set(bar.id, marker);
   } else {
     marker.setLatLng([bar.latitude, bar.longitude]);
+    if (refreshPopup && marker.isPopupOpen()) {
+      marker.getPopup().update();
+    }
   }
   return marker;
 }
@@ -488,7 +686,7 @@ async function loadBars() {
 
 
 /* ---------------------------------------------------------------------
-   12. Naujo skersinio pridėjimas
+   13. Naujo skersinio pridėjimas
    --------------------------------------------------------------------- */
 
 function updateCoordsText() {
@@ -606,7 +804,7 @@ async function onSubmit(event) {
 
 
 /* ---------------------------------------------------------------------
-   13. Paleidimas
+   14. Paleidimas
    --------------------------------------------------------------------- */
 
 function cacheElements() {

@@ -344,3 +344,40 @@ body {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+
+.popup__mine {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.rate {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.rate__btn {
+  flex: 1 1 0;
+  min-width: 38px;
+  min-height: 38px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #ffffff;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.rate__btn:hover { border-color: var(--primary); color: var(--primary); }
+
+.rate__btn--mine {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+
+.rate__btn:disabled { opacity: 0.5; cursor: default; }
