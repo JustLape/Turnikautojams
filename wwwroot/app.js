@@ -484,6 +484,7 @@ function toast(message, kind) {
 
 function showStatus(text, isError) {
   el.statusText.textContent = text;
+  el.retryBtn.hidden = !isError;
   el.statusChip.className = isError ? 'status-chip status-chip--error' : 'status-chip';
   el.statusChip.hidden = false;
 }
@@ -834,8 +835,12 @@ async function onSubmit(event) {
     marker.openPopup();
     toast(T.saved);
   } catch (error) {
-    // Įvesti duomenys lieka formoje.
-    showFormErrors(error.errors || { forma: T.generic });
+    // Įvesti duomenys lieka formoje (sutarties N4).
+    if (error && error.errors) {
+      showFormErrors(error.errors);
+    } else {
+      showError(el.formError, T.generic);
+    }
   } finally {
     setSaving(false);
   }
@@ -853,7 +858,7 @@ function cacheElements() {
     'addBtn', 'addPanel', 'coordsText', 'addForm',
     'nameInput', 'nameCount', 'nameError', 'descInput',
     'descCount', 'descError', 'formError', 'cancelBtn',
-    'saveBtn', 'toast'
+    'saveBtn', 'toast', 'retryBtn'
   ];
   ids.forEach(function (id) {
     el[id] = document.getElementById(id);
@@ -870,6 +875,7 @@ function bindEvents() {
   el.addBtn.addEventListener('click', enterAddMode);
   el.cancelBtn.addEventListener('click', function () { exitAddMode(true); });
   el.addForm.addEventListener('submit', onSubmit);
+  el.retryBtn.addEventListener('click', loadBars);
 
   el.nameInput.addEventListener('input', function () {
     updateCounters();

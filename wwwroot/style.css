@@ -133,6 +133,12 @@ body {
   font-size: 0.85rem;
 }
 
+.status-chip--error {
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-weight: 500;
+}
+
 /* ---------- Mygtukai ---------- */
 
 .btn {
@@ -302,6 +308,8 @@ body {
   font-size: 0.88rem;
   text-align: center;
 }
+
+.toast--error { background: #991b1b; }
 
 /* ---------- Žymeklio langelis ---------- */
 
