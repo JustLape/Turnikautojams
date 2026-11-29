@@ -613,6 +613,45 @@ function buildPopup(bar) {
  * langelis nešokteli, nuotrauka nemirksi.
  */
 
+/**
+ * Atnaujina atidarytą langelį vietoje, neperrašant viso turinio:
+ * langelis nešokteli, nuotrauka nemirksi.
+ */
+function refreshPopupContent(group, bar) {
+  const wrap = group.parentElement;
+  if (!wrap) {
+    return;
+  }
+
+  const ratingText = wrap.querySelector('.popup__rating');
+  if (ratingText) {
+    ratingText.textContent = formatRating(bar);
+  }
+
+  const mine = getMyRating(bar.id);
+  let mineText = wrap.querySelector('.popup__mine');
+  if (mine !== null) {
+    if (!mineText) {
+      mineText = document.createElement('p');
+      mineText.className = 'popup__mine';
+      wrap.insertBefore(mineText, group);
+    }
+    mineText.textContent = T.myRating + ' ' + mine;
+  } else if (mineText) {
+    mineText.remove();
+  }
+
+  Array.prototype.forEach.call(group.querySelectorAll('button'), function (button) {
+    const isMine = Number(button.dataset.value) === mine;
+    button.className = isMine ? 'rate__btn rate__btn--mine' : 'rate__btn';
+    if (isMine) {
+      button.setAttribute('aria-pressed', 'true');
+    } else {
+      button.removeAttribute('aria-pressed');
+    }
+  });
+}
+
 async function onRate(id, value, group) {
   const buttons = Array.prototype.slice.call(group.querySelectorAll('button'));
   buttons.forEach(function (button) { button.disabled = true; });
@@ -620,11 +659,13 @@ async function onRate(id, value, group) {
   try {
     const bar = await rateBar(id, value);
     setMyRating(id, value);
-    upsertBar(bar, true);
+    upsertBar(bar);
+    refreshPopupContent(group, bar);
     toast(T.rated);
   } catch (error) {
-    buttons.forEach(function (button) { button.disabled = false; });
     toast(messageFrom(error), 'error');
+  } finally {
+    buttons.forEach(function (button) { button.disabled = false; });
   }
 }
 
@@ -634,21 +675,19 @@ async function onRate(id, value, group) {
    --------------------------------------------------------------------- */
 
 /** Įrašo arba atnaujina vieną skersinį žemėlapyje. */
-function upsertBar(bar, refreshPopup) {
+function upsertBar(bar) {
   barsById.set(bar.id, bar);
 
   let marker = markers.get(bar.id);
   if (!marker) {
     marker = L.marker([bar.latitude, bar.longitude], { title: bar.name }).addTo(map);
+    // Turinys – funkcija, todėl kiekvieną kartą atidarant imami naujausi duomenys.
     marker.bindPopup(function () {
       return buildPopup(barsById.get(bar.id));
     }, { maxWidth: 280, minWidth: 220, autoPanPadding: [16, 24] });
     markers.set(bar.id, marker);
   } else {
     marker.setLatLng([bar.latitude, bar.longitude]);
-    if (refreshPopup && marker.isPopupOpen()) {
-      marker.getPopup().update();
-    }
   }
   return marker;
 }
