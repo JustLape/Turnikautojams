@@ -79,6 +79,7 @@ body {
 .map-wrap {
   position: relative;
   flex: 1 1 auto;
+  min-height: 160px;
 }
 
 .map {
@@ -204,6 +205,8 @@ body {
 
 .panel {
   flex: 0 0 auto;
+  max-height: 56dvh;
+  overflow-y: auto;
   background: var(--surface);
   border-top: 1px solid var(--line);
   box-shadow: 0 -6px 18px rgba(15, 23, 42, 0.08);
@@ -401,3 +404,27 @@ body {
 }
 
 .rate__btn:disabled { opacity: 0.5; cursor: default; }
+
+/* ---------- Kompiuterio ekranas ---------- */
+
+@media (min-width: 720px) {
+  .topbar { padding: 14px 24px; }
+  .topbar__title { font-size: 1.15rem; }
+
+  .action-bar { padding: 14px 24px; }
+  .action-bar .btn { max-width: 280px; }
+
+  .panel__inner { padding: 18px 24px 20px; }
+
+  .fields {
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+
+  .panel__actions {
+    justify-content: flex-end;
+    margin-top: 16px;
+  }
+
+  .panel__actions .btn { flex: 0 0 auto; min-width: 140px; }
+}
