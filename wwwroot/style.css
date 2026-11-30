@@ -300,10 +300,14 @@ body {
 
 .panel__actions .btn { flex: 1 1 0; }
 
+/* ---------- Pranešimas (toast) ---------- */
+
+/* Pranešimas dedamas žemėlapio srities viršuje: taip jis neuždengia nei
+   OpenStreetMap nurodymo, nei formos mygtukų. */
 .toast {
-  position: fixed;
+  position: absolute;
   left: 50%;
-  bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  top: 12px;
   z-index: 2000;
   transform: translateX(-50%);
   max-width: calc(100% - 28px);
@@ -314,6 +318,7 @@ body {
   box-shadow: var(--shadow);
   font-size: 0.88rem;
   text-align: center;
+  pointer-events: none; /* kad pranešimas neperimtų paspaudimų */
 }
 
 .toast--error { background: #991b1b; }
