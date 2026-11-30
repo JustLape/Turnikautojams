@@ -231,6 +231,8 @@ body {
   font-weight: 650;
 }
 
+.panel__head .btn { margin-left: auto; }
+
 .panel__coords {
   margin: 0 0 10px;
   color: var(--muted);

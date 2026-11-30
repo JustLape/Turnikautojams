@@ -69,6 +69,11 @@ const T = {
   ratingsWord: 'įvertinimų',
   rateGroup: 'Įvertinkite nuo 1 iki 5',
   myRating: 'Jūsų įvertinimas:',
+  geoUnsupported: 'Ši naršyklė nenustato vietos. Pasirinkite vietą stumdami žemėlapį.',
+  geoDenied: 'Vietos nustatyti neleidžiama. Pasirinkite vietą stumdami žemėlapį.',
+  geoFailed: 'Nepavyko nustatyti vietos. Pasirinkite vietą stumdami žemėlapį.',
+  geoSearching: 'Nustatoma…',
+  myLocation: 'Jūsų vieta',
   saving: 'Saugoma…',
   nameRequired: 'Įveskite pavadinimą.',
   nameTooLong: 'Pavadinimas turi būti ne ilgesnis kaip 100 simbolių.',
@@ -447,6 +452,8 @@ async function rateBar(id, rating) {
    --------------------------------------------------------------------- */
 
 let map = null;
+
+let myLocationMarker = null;
 
 let addMode = false;
 
@@ -846,6 +853,50 @@ async function onSubmit(event) {
   }
 }
 
+function onMyLocation() {
+  if (!navigator.geolocation) {
+    toast(T.geoUnsupported, 'error');
+    return;
+  }
+
+  el.locBtn.disabled = true;
+  const originalText = el.locBtn.textContent;
+  el.locBtn.textContent = T.geoSearching;
+
+  const done = function () {
+    el.locBtn.disabled = false;
+    el.locBtn.textContent = originalText;
+  };
+
+  navigator.geolocation.getCurrentPosition(
+    function (position) {
+      const lat = position.coords.latitude;
+      const lng = position.coords.longitude;
+      map.setView([lat, lng], Math.max(map.getZoom(), 17));
+
+      if (!myLocationMarker) {
+        myLocationMarker = L.circleMarker([lat, lng], {
+          radius: 7,
+          color: '#ffffff',
+          weight: 2,
+          fillColor: '#1d4ed8',
+          fillOpacity: 1
+        }).addTo(map);
+        myLocationMarker.bindTooltip(T.myLocation);
+      } else {
+        myLocationMarker.setLatLng([lat, lng]);
+      }
+      done();
+    },
+    function (error) {
+      // Vietą vis tiek galima pasirinkti stumdant žemėlapį (sutarties N2).
+      toast(error && error.code === 1 ? T.geoDenied : T.geoFailed, 'error');
+      done();
+    },
+    { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 }
+  );
+}
+
 
 /* ---------------------------------------------------------------------
    14. Paleidimas
@@ -858,7 +909,7 @@ function cacheElements() {
     'addBtn', 'addPanel', 'coordsText', 'addForm',
     'nameInput', 'nameCount', 'nameError', 'descInput',
     'descCount', 'descError', 'formError', 'cancelBtn',
-    'saveBtn', 'toast', 'retryBtn'
+    'saveBtn', 'toast', 'retryBtn', 'locBtn'
   ];
   ids.forEach(function (id) {
     el[id] = document.getElementById(id);
@@ -875,6 +926,7 @@ function bindEvents() {
   el.addBtn.addEventListener('click', enterAddMode);
   el.cancelBtn.addEventListener('click', function () { exitAddMode(true); });
   el.addForm.addEventListener('submit', onSubmit);
+  el.locBtn.addEventListener('click', onMyLocation);
   el.retryBtn.addEventListener('click', loadBars);
 
   el.nameInput.addEventListener('input', function () {
@@ -906,3 +958,19 @@ function init() {
 }
 
 document.addEventListener('DOMContentLoaded', init);
+
+
+/* Derinimui iš naršyklės konsolės, pvz.: Turnikautojams.getBars()
+   arba Turnikautojams.map.getCenter() */
+window.Turnikautojams = {
+  USE_MOCK: USE_MOCK,
+  get map() { return map; },
+  getBars: getBars,
+  addBar: addBar,
+  rateBar: rateBar,
+  getClientId: getClientId,
+  validateNewBar: validateNewBar,
+  validateRating: validateRating,
+  formatRating: formatRating,
+  mockStore: mockStore
+};
