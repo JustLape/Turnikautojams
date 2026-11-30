@@ -63,18 +63,22 @@
       <form id="addForm" novalidate>
         <div class="fields">
           <div class="field">
-            <label class="field__label" for="nameInput">Pavadinimas <span class="field__req">*</span></label>
+            <div class="field__top">
+              <label class="field__label" for="nameInput">Pavadinimas <span class="field__req">*</span></label>
+              <span class="field__meta"><span id="nameCount">0</span>/100</span>
+            </div>
             <input id="nameInput" class="field__input" type="text" autocomplete="off"
                    placeholder="Pvz. Vingio parko skersiniai" />
-            <p class="field__meta"><span id="nameCount">0</span>/100</p>
             <p class="field__error" id="nameError" hidden></p>
           </div>
 
           <div class="field">
-            <label class="field__label" for="descInput">Aprašymas <span class="field__opt">(neprivaloma)</span></label>
-            <textarea id="descInput" class="field__input field__input--area" rows="3"
+            <div class="field__top">
+              <label class="field__label" for="descInput">Aprašymas <span class="field__opt">(neprivaloma)</span></label>
+              <span class="field__meta"><span id="descCount">0</span>/500</span>
+            </div>
+            <textarea id="descInput" class="field__input field__input--area" rows="2"
                       placeholder="Pvz. trys skirtingo aukščio skersiniai prie bėgimo tako."></textarea>
-            <p class="field__meta"><span id="descCount">0</span>/500</p>
             <p class="field__error" id="descError" hidden></p>
           </div>
         </div>
